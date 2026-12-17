@@ -1,0 +1,34 @@
+{
+  "name": "offset-fixer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Adjust print registration locally in the browser.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run --exclude **/*.spec.ts",
+    "test:e2e": "playwright test",
+    "check": "npm test && npm run build && npm run test:e2e"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "lucide-react": "1.94.0",
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "6.5.438",
+    "@fontsource-variable/dm-sans": "5.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@types/node": "26.6.12",
+    "@playwright/test": "1.66.0",
+    "typescript": "7.0.2",
+    "prettier": "3.10.3",
+    "@vitejs/plugin-react": "6.3.1",
+    "vite": "8.4.4",
+    "vitest": "5.1.2"
+  }
+}
