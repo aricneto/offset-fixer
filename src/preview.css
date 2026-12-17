@@ -1,4 +1,16 @@
 /* The dotted bed, controls and rulers sit outside the page bitmap. */
+.reverse {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.6;
+  mix-blend-mode: multiply;
+}
+.info select {
+  background: var(--surface);
+  border-radius: 5px;
+  padding: 3px 6px;
+}
 main {
   position: relative;
   min-width: 0;
@@ -245,7 +257,7 @@ canvas {
   background: var(--well);
   color: var(--ink);
 }
-@media (max-width: 1020px) {
+@media (max-width: 1060px) {
   .info {
     justify-content: center;
     padding: 0 0 6px;
@@ -267,6 +279,21 @@ canvas {
   .toolbar button {
     width: 34px;
     padding: 0;
+  }
+}
+@media (max-width: 365px) {
+  .dock button:has(svg) {
+    width: 29px;
+  }
+  .dock .pages {
+    gap: 4px;
+    padding: 0 2px;
+  }
+  .dock .percent {
+    width: 41px;
+  }
+  .toolbar .filename span {
+    display: none;
   }
 }
 @media (max-width: 760px) {

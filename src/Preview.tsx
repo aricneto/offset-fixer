@@ -13,12 +13,14 @@ import {
   Minus,
   Plus,
   Ruler,
+  Layers2,
   SplitSquareHorizontal,
   Move,
 } from "lucide-react";
 import type { PDFPageProxy } from "pdfjs-dist";
 import { type Source } from "./document";
-import { pt, round, zero, type Offset } from "./geometry";
+import { pt, round, selected, zero, type Offset, type Scope } from "./geometry";
+import type { Flip } from "./calibration";
 import { clamp } from "./Controls";
 
 /** Observe the available proof area, independent of the scrollable zoom layer. */
@@ -122,26 +124,61 @@ interface Props {
   source: Source;
   number: number;
   go: (page: number) => void;
-  active: boolean;
+  scope: Scope;
+  flip: Flip;
+  setFlip: (flip: Flip) => void;
   offset: Offset;
   update: (o: Offset) => void;
 }
 /** The paper clips the moving artwork. Rulers and registration guides stay
  * anchored to the physical sheet and are never part of the exported PDF. */
-export function Preview({ source, number, go, active, offset, update }: Props) {
+export function Preview({
+  source,
+  number,
+  go,
+  scope,
+  flip,
+  setFlip,
+  offset,
+  update,
+}: Props) {
+  const active = selected(scope, number);
   const { ref, width, height } = useSpace();
   const [guides, setGuides] = useState(true);
-  const [original, setOriginal] = useState(false);
+  const [originalOffset, compare] = useState<Offset>();
+  const original = originalOffset === offset && active;
+  const [overlay, showOverlay] = useState(false);
+  const [reverse, setReverse] = useState<PDFPageProxy>();
   const [zoom, setZoom] = useState(1);
   const [page, setPage] = useState<PDFPageProxy>();
   const [failed, setFailed] = useState(false);
   const drag = useRef<{ x: number; y: number; start: Offset } | null>(null);
   const count = source.pdf.numPages;
+  const pair = number % 2 ? number + 1 : number - 1;
+  const duplex = overlay && pair <= count;
+  // Only fetch the paired page on demand. Never stretch a mismatched sheet
+  // to fit: it would give a false impression of registration.
+  useEffect(() => {
+    let live = true;
+    setReverse(undefined);
+    if (duplex)
+      source.pdf
+        .getPage(pair)
+        .then((p) => {
+          if (live) setReverse(p);
+        })
+        .catch(() => {
+          if (live) showOverlay(false);
+        });
+    return () => {
+      live = false;
+    };
+  }, [source, duplex, pair]);
   useEffect(() => {
     let live = true;
     setPage(undefined);
     setFailed(false);
-    setOriginal(false);
+    compare(undefined);
     source.pdf
       .getPage(number)
       .then((p) => {
@@ -160,6 +197,12 @@ export function Preview({ source, number, go, active, offset, update }: Props) {
     el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
   }, [zoom, width, height, page, ref]);
   const view = page?.getViewport({ scale: 1 });
+  const other = reverse?.getViewport({ scale: 1 });
+  const matches =
+    view &&
+    other &&
+    Math.abs(view.width - other.width) < 0.1 &&
+    Math.abs(view.height - other.height) < 0.1;
   const mmW = (view?.width ?? 1) / pt,
     mmH = (view?.height ?? 1) / pt;
   const ratio =
@@ -167,6 +210,19 @@ export function Preview({ source, number, go, active, offset, update }: Props) {
   const w = ratio * mmW,
     h = ratio * mmH;
   const visible = active && !original ? offset : zero;
+  const behind = selected(scope, pair) && !original ? offset : zero;
+  const reflectX = (flip === "Long edge") === mmH >= mmW;
+  function transform(value: Offset) {
+    return (
+      "translate(" +
+      value.x * ratio +
+      "px," +
+      value.y * ratio +
+      "px) rotate(" +
+      value.angle +
+      "deg)"
+    );
+  }
   const canMove = active && !original;
   function move(e: PointerEvent<HTMLDivElement>) {
     if (!drag.current || !e.currentTarget.hasPointerCapture(e.pointerId))
@@ -187,11 +243,21 @@ export function Preview({ source, number, go, active, offset, update }: Props) {
           {source.sample && <span>Sample</span>}
         </div>
         <button
+          aria-label="Light table"
+          title="Show the mirrored reverse side"
+          aria-pressed={duplex}
+          disabled={pair > count}
+          onClick={() => showOverlay(!duplex)}
+        >
+          <Layers2 />
+          <span>Light table</span>
+        </button>
+        <button
           aria-pressed={original}
           disabled={!active}
           title="Show the original page"
           aria-label="Original"
-          onClick={() => setOriginal(!original)}
+          onClick={() => compare(original ? undefined : offset)}
         >
           <SplitSquareHorizontal />
           <span>Original</span>
@@ -225,21 +291,24 @@ export function Preview({ source, number, go, active, offset, update }: Props) {
                 onPointerMove={move}
                 onLostPointerCapture={() => (drag.current = null)}
               >
-                <div
-                  className="art"
-                  style={{
-                    transform:
-                      "translate(" +
-                      visible.x * ratio +
-                      "px," +
-                      visible.y * ratio +
-                      "px) rotate(" +
-                      visible.angle +
-                      "deg)",
-                  }}
-                >
+                <div className="art" style={{ transform: transform(visible) }}>
                   <Bitmap key={number} page={page} width={w} height={h} />
                 </div>
+                {duplex && matches && reverse && (
+                  <div
+                    className="reverse"
+                    style={{
+                      transform: reflectX ? "scaleX(-1)" : "scaleY(-1)",
+                    }}
+                  >
+                    <div
+                      className="art"
+                      style={{ transform: transform(behind) }}
+                    >
+                      <Bitmap key={pair} page={reverse} width={w} height={h} />
+                    </div>
+                  </div>
+                )}
               </div>
               {guides && (
                 <>
@@ -260,7 +329,18 @@ export function Preview({ source, number, go, active, offset, update }: Props) {
       <div className="info">
         <span>{page && round(mmW) + " × " + round(mmH) + " mm"}</span>
         <span>
-          {!active ? (
+          {duplex && reverse && !matches ? (
+            "Different page sizes"
+          ) : duplex ? (
+            <select
+              aria-label="Light table flip"
+              value={flip}
+              onChange={(e) => setFlip(e.target.value as Flip)}
+            >
+              <option>Long edge</option>
+              <option>Short edge</option>
+            </select>
+          ) : !active ? (
             "Page excluded"
           ) : original ? (
             "Original view"

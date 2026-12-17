@@ -28,6 +28,7 @@ const sampleName = "Duplex calibration.pdf";
 function App() {
   const [source, setSource] = useState<Source>();
   const [scope, setScope] = useState<Scope>("All");
+  const [flip, setFlip] = useState(defaults.flip);
   const [offset, setOffset] = useState(zero);
   const [number, go] = useState(1);
   const [busy, pending] = useState(false);
@@ -117,8 +118,9 @@ function App() {
   function apply(value: Offset, setup: Setup) {
     dialog.current?.close();
     setOffset(value);
-    if (source?.sample || !source || source.pdf.numPages < 2)
-      void load(setup, "Even");
+    setFlip(setup.flip);
+    if (source?.sample || !source) void load(setup, "Even");
+    else if (source.pdf.numPages === 1) choose("All");
     else choose("Even");
   }
   async function save() {
@@ -222,7 +224,9 @@ function App() {
           number={number}
           go={go}
           offset={offset}
-          active={active}
+          scope={scope}
+          flip={flip}
+          setFlip={setFlip}
           update={adjust}
         />
       ) : (
@@ -242,7 +246,12 @@ function App() {
         }}
         calibrate={calibrate}
       />
-      <CalibrationDialog dialog={dialog} apply={apply} print={print} />
+      <CalibrationDialog
+        single={source?.pdf.numPages === 1}
+        dialog={dialog}
+        apply={apply}
+        print={print}
+      />
       {drag && (
         <div className="drop">
           <UploadCloud /> Drop PDF to open

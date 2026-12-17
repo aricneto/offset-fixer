@@ -144,3 +144,26 @@ test("mobile layout and two-sided Letter download", async ({ page }) => {
     "0.10",
   );
 });
+
+/** Mirroring is a viewing aid. A final unpaired page has no reverse. */
+test("light table mirrors the paired sheet and skips the unpaired page", async ({
+  page,
+}) => {
+  await drop(page, await job(3));
+  await expect(page.getByText("cards.pdf")).toBeVisible();
+  await button(page, "Even").click();
+  await button(page, "Light table").click();
+  await button(page, "Increase Horizontal").click();
+  await expect(page.locator("canvas")).toHaveCount(2);
+  const reverse = page.locator(".reverse");
+  await expect(reverse).toHaveCSS("transform", "matrix(-1, 0, 0, 1, 0, 0)");
+  await expect(reverse.locator(".art")).toHaveAttribute(
+    "style",
+    /translate\(0px, 0px\)/,
+  );
+  await page.getByLabel("Light table flip").selectOption("Short edge");
+  await expect(reverse).toHaveCSS("transform", "matrix(1, 0, 0, -1, 0, 0)");
+  await button(page, "Next page").click();
+  await expect(button(page, "Light table")).toBeDisabled();
+  await expect(page.locator("canvas")).toHaveCount(1);
+});
