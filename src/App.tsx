@@ -1,0 +1,308 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  FolderOpen,
+  Download,
+  Printer,
+  Sun,
+  Moon,
+  UploadCloud,
+  X,
+  FileUp,
+} from "lucide-react";
+import { Controls } from "./Controls";
+import { Start } from "./Start";
+import { Preview } from "./Preview";
+import { CalibrationDialog, type Proof, type Setup } from "./CalibrationDialog";
+import { read, download, type Source } from "./document";
+import { zero, selected, type Scope, type Offset } from "./geometry";
+
+const defaults: Setup = { paper: "A4", flip: "Long edge" };
+const sampleName = "Duplex calibration.pdf";
+
+/** Own the live file and calibration independently: dropping a print job
+ * after measuring the printer should preserve the measured correction. */
+export function App() {
+  const [source, setSource] = useState<Source>();
+  const [scope, setScope] = useState<Scope>("All");
+  const [flip, setFlip] = useState(defaults.flip);
+  const [offset, setOffset] = useState(zero);
+  const [number, go] = useState(1);
+  const [busy, pending] = useState(false);
+  const [drag, showDrag] = useState(false);
+  const [light, toggle] = useState(false);
+  const [notice, notify] = useState("");
+  const [original, compare] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const file = useRef<HTMLInputElement>(null);
+  const request = useRef(0);
+  const lastScope = useRef(scope);
+  lastScope.current = scope;
+  const active = selected(scope, number);
+  const calibrate = () => dialog.current?.showModal();
+  const open = () => file.current?.click();
+  function home() {
+    ++request.current;
+    setSource(undefined);
+    pending(false);
+    setScope("All");
+    setOffset(zero);
+    setFlip(defaults.flip);
+    notify("");
+    compare(false);
+  }
+
+  /** An older read can finish after a second drop. Only the latest one wins. */
+  async function load(input: File | Setup, chosen?: Scope) {
+    const id = ++request.current;
+    pending(true);
+    notify("");
+    try {
+      const isFile = input instanceof File;
+      const bytes = isFile
+        ? new Uint8Array(await input.arrayBuffer())
+        : await (await import("./sheet")).sheet(input.paper, input.flip);
+      if (id !== request.current) return;
+      const next = await read(bytes, isFile ? input.name : sampleName, !isFile);
+      if (id !== request.current) {
+        next.dispose();
+        return;
+      }
+      setSource(next);
+      compare(false);
+      const target = chosen ?? lastScope.current;
+      const noBack = target === "Even" && next.pdf.numPages === 1;
+      setScope(noBack ? "All" : target);
+      go(!noBack && target === "Even" ? 2 : 1);
+      if (noBack) notify("Only one page. Offsets now apply to that page.");
+    } catch (e) {
+      if (id === request.current)
+        notify(e instanceof Error ? e.message : "Could not open this PDF.");
+    } finally {
+      if (id === request.current) pending(false);
+    }
+  }
+  useEffect(() => () => source?.dispose(), [source]);
+  useEffect(() => {
+    function over(e: DragEvent) {
+      if (e.dataTransfer?.types.includes("Files")) {
+        e.preventDefault();
+        showDrag(true);
+      }
+    }
+    function leave(e: DragEvent) {
+      if (!e.relatedTarget) showDrag(false);
+    }
+    function drop(e: DragEvent) {
+      e.preventDefault();
+      showDrag(false);
+      const files = e.dataTransfer?.files;
+      if (files?.length !== 1) {
+        notify("Drop one PDF at a time.");
+        return;
+      }
+      dialog.current?.close();
+      void load(files[0]);
+    }
+    window.addEventListener("dragover", over);
+    window.addEventListener("dragleave", leave);
+    window.addEventListener("drop", drop);
+    return () => {
+      window.removeEventListener("dragover", over);
+      window.removeEventListener("dragleave", leave);
+      window.removeEventListener("drop", drop);
+    };
+  }, []);
+
+  function choose(s: Scope) {
+    compare(false);
+    setScope(s);
+    if (!selected(s, number)) go(number === 1 ? 2 : number - 1);
+  }
+  function adjust(value: Offset) {
+    compare(false);
+    setOffset(value);
+    if (!active) choose(scope);
+  }
+  function apply(value: Offset, setup: Setup) {
+    dialog.current?.close();
+    setOffset(value);
+    setFlip(setup.flip);
+    if (source?.sample || !source) void load(setup, "Even");
+    else if (source.pdf.numPages === 1) choose("All");
+    else choose("Even");
+  }
+  async function save() {
+    if (!source || busy) return;
+    pending(true);
+    notify("");
+    try {
+      const { correct } = await import("./export");
+      const bytes = await correct(source.bytes, offset, scope);
+      download(
+        new Uint8Array(bytes),
+        source.name.replace(/\.pdf$/i, "") + "-adjusted.pdf",
+      );
+    } catch (e) {
+      notify(e instanceof Error ? e.message : "Unable to export this PDF.");
+    } finally {
+      pending(false);
+    }
+  }
+
+  /** Reserve a browser tab during the click, before asynchronous PDF generation.
+   * A blocked popup falls back to the same downloadable proof. */
+  async function print({ paper, flip, adjusted, save }: Proof) {
+    const tab = save ? null : window.open("about:blank", "_blank");
+    if (tab) tab.opener = null;
+    try {
+      const [{ sheet }, { correct }] = await Promise.all([
+        import("./sheet"),
+        import("./export"),
+      ]);
+      const plain = await sheet(paper, flip);
+      const bytes = new Uint8Array(
+        adjusted ? await correct(plain, offset, scope) : plain,
+      );
+      if (!tab) {
+        download(
+          bytes,
+          "Calibration-" + paper + (adjusted ? "-adjusted" : "") + ".pdf",
+        );
+        return;
+      }
+      const url = URL.createObjectURL(
+        new Blob([bytes], { type: "application/pdf" }),
+      );
+      tab.location.replace(url);
+      setTimeout(() => URL.revokeObjectURL(url), 300000);
+    } catch {
+      tab?.close();
+      dialog.current?.close();
+      notify("Could not prepare the test sheet. Reload and try again.");
+    }
+  }
+  return (
+    <div className={"app" + (light ? " light" : "")}>
+      <header>
+        <h1>
+          <img src="./mark.svg" alt="" />
+          Offset Fixer
+        </h1>
+        {source && (
+          <>
+            <i />
+            <button
+              className="outline open"
+              aria-label="Open PDF"
+              onClick={open}
+            >
+              <FolderOpen />
+              <span>Open PDF</span>
+            </button>
+            <span className="dropHint">or drop anywhere</span>
+          </>
+        )}
+        <input
+          type="file"
+          accept="application/pdf,.pdf"
+          hidden
+          ref={file}
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void load(f);
+            e.target.value = "";
+          }}
+        />
+        <div className="spacer" />
+        <button
+          className="theme"
+          aria-label={light ? "Dark theme" : "Light theme"}
+          title="Switch theme"
+          onClick={() => toggle(!light)}
+        >
+          {light ? <Moon /> : <Sun />}
+        </button>
+        {source && (
+          <>
+            <button
+              className="outline test"
+              aria-label="Test print"
+              onClick={calibrate}
+            >
+              <Printer />
+              <span>Test print</span>
+            </button>
+            <button
+              className="primary"
+              aria-label="Export PDF"
+              disabled={busy || !source}
+              onClick={save}
+            >
+              <Download />
+              <span>Export PDF</span>
+            </button>
+          </>
+        )}
+      </header>
+      {source ? (
+        <>
+          <Preview
+            original={original}
+            close={home}
+            key={source.pdf.loadingTask.docId}
+            source={source}
+            number={number}
+            go={(n) => {
+              compare(false);
+              go(n);
+            }}
+            offset={offset}
+            scope={scope}
+            flip={flip}
+            setFlip={setFlip}
+            update={adjust}
+          />
+          <Controls
+            original={original}
+            compare={active ? compare : undefined}
+            scope={scope}
+            pages={source.pdf.numPages}
+            choose={choose}
+            offset={offset}
+            set={adjust}
+            reset={() => {
+              compare(false);
+              setOffset(zero);
+              setScope("All");
+            }}
+            calibrate={calibrate}
+          />
+        </>
+      ) : (
+        <Start
+          open={open}
+          busy={busy}
+          calibrate={() => {
+            void load(defaults);
+            calibrate();
+          }}
+        />
+      )}
+      <CalibrationDialog dialog={dialog} apply={apply} print={print} />
+      {drag && (
+        <div className="drop">
+          <UploadCloud /> Drop PDF to open
+        </div>
+      )}
+      {notice && (
+        <div className="notice" role="alert">
+          <FileUp />
+          {notice}
+          <button aria-label="Dismiss" onClick={() => notify("")}>
+            <X />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

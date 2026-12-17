@@ -1,10 +1,5 @@
-import {
-  getDocument,
-  GlobalWorkerOptions,
-  type PDFDocumentProxy,
-} from "pdfjs-dist";
+import type { PDFDocumentProxy } from "pdfjs-dist";
 import worker from "pdfjs-dist/build/pdf.worker.min.mjs?url";
-GlobalWorkerOptions.workerSrc = worker;
 
 export interface Source {
   name: string;
@@ -21,6 +16,9 @@ export async function read(
   name: string,
   sample = false,
 ): Promise<Source> {
+  // Keep the document renderer out of the initial choice screen.
+  const { getDocument, GlobalWorkerOptions } = await import("pdfjs-dist");
+  GlobalWorkerOptions.workerSrc = worker;
   const assets = new URL("./pdfjs/", document.baseURI).href;
   const task = getDocument({
     data: bytes.slice(),

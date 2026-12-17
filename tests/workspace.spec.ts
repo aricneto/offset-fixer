@@ -38,6 +38,38 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator("canvas")).toHaveCount(0);
 });
 
+test("keeps PDF libraries off the start screen and accepts a mobile file choice", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const requests = await page.evaluate(() =>
+    performance.getEntriesByType("resource").map((r) => r.name),
+  );
+  expect(
+    requests.some(
+      (r) => r.includes("/assets/pdf") || r.includes("/assets/sheet-"),
+    ),
+  ).toBe(false);
+  const chooser = page.waitForEvent("filechooser");
+  await button(page, "Open PDF").click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "mobile.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(await job(2)),
+  });
+  await expect(page.locator("canvas")).toBeVisible();
+  await button(page, "Odd").click();
+  await page.getByLabel("Vertical", { exact: true }).fill("-1,25");
+  await page.getByLabel("Vertical", { exact: true }).blur();
+  await expect(page.getByLabel("Vertical", { exact: true })).toHaveValue(
+    "-1.25",
+  );
+  const { doc } = await download(page, "Export PDF");
+  expect(doc.getPageCount()).toBe(2);
+});
+
 /** Closing the file returns to the two choices without leaking settings. */
 test("drops straight into manual mode and starts over", async ({ page }) => {
   await drop(page, await job(2));
