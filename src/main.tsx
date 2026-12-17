@@ -13,6 +13,7 @@ import {
 import "@fontsource-variable/dm-sans/index.css";
 import "./style.css";
 import { Controls } from "./Controls";
+import { Start } from "./Start";
 import { Preview } from "./Preview";
 import { CalibrationDialog, type Proof, type Setup } from "./CalibrationDialog";
 import { sheet } from "./sheet";
@@ -35,6 +36,7 @@ function App() {
   const [drag, showDrag] = useState(false);
   const [light, toggle] = useState(false);
   const [notice, notify] = useState("");
+  const [original, compare] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const request = useRef(0);
@@ -42,6 +44,17 @@ function App() {
   lastScope.current = scope;
   const active = selected(scope, number);
   const calibrate = () => dialog.current?.showModal();
+  const open = () => file.current?.click();
+  function home() {
+    ++request.current;
+    setSource(undefined);
+    pending(false);
+    setScope("All");
+    setOffset(zero);
+    setFlip(defaults.flip);
+    notify("");
+    compare(false);
+  }
 
   /** An older read can finish after a second drop. Only the latest one wins. */
   async function load(input: File | Setup, chosen?: Scope) {
@@ -60,6 +73,7 @@ function App() {
         return;
       }
       setSource(next);
+      compare(false);
       const target = chosen ?? lastScope.current;
       const noBack = target === "Even" && next.pdf.numPages === 1;
       setScope(noBack ? "All" : target);
@@ -72,9 +86,6 @@ function App() {
       if (id === request.current) pending(false);
     }
   }
-  useEffect(() => {
-    void load(defaults);
-  }, []);
   useEffect(() => () => source?.dispose(), [source]);
   useEffect(() => {
     function over(e: DragEvent) {
@@ -108,10 +119,12 @@ function App() {
   }, []);
 
   function choose(s: Scope) {
+    compare(false);
     setScope(s);
     if (!selected(s, number)) go(number === 1 ? 2 : number - 1);
   }
   function adjust(value: Offset) {
+    compare(false);
     setOffset(value);
     if (!active) choose(scope);
   }
@@ -169,15 +182,20 @@ function App() {
           <img src="./mark.svg" alt="" />
           Offset Fixer
         </h1>
-        <i />
-        <button
-          className="outline open"
-          aria-label="Open PDF"
-          onClick={() => file.current?.click()}
-        >
-          <FolderOpen />
-          <span>Open PDF</span>
-        </button>
+        {source && (
+          <>
+            <i />
+            <button
+              className="outline open"
+              aria-label="Open PDF"
+              onClick={open}
+            >
+              <FolderOpen />
+              <span>Open PDF</span>
+            </button>
+            <span className="dropHint">or drop anywhere</span>
+          </>
+        )}
         <input
           type="file"
           accept="application/pdf,.pdf"
@@ -189,7 +207,6 @@ function App() {
             e.target.value = "";
           }}
         />
-        <span className="dropHint">or drop anywhere</span>
         <div className="spacer" />
         <button
           className="theme"
@@ -199,59 +216,73 @@ function App() {
         >
           {light ? <Moon /> : <Sun />}
         </button>
-        <button
-          className="outline test"
-          aria-label="Test print"
-          onClick={calibrate}
-        >
-          <Printer />
-          <span>Test print</span>
-        </button>
-        <button
-          className="primary"
-          aria-label="Export PDF"
-          disabled={busy || !source}
-          onClick={save}
-        >
-          <Download />
-          <span>Export PDF</span>
-        </button>
+        {source && (
+          <>
+            <button
+              className="outline test"
+              aria-label="Test print"
+              onClick={calibrate}
+            >
+              <Printer />
+              <span>Test print</span>
+            </button>
+            <button
+              className="primary"
+              aria-label="Export PDF"
+              disabled={busy || !source}
+              onClick={save}
+            >
+              <Download />
+              <span>Export PDF</span>
+            </button>
+          </>
+        )}
       </header>
       {source ? (
-        <Preview
-          key={source.pdf.loadingTask.docId}
-          source={source}
-          number={number}
-          go={go}
-          offset={offset}
-          scope={scope}
-          flip={flip}
-          setFlip={setFlip}
-          update={adjust}
-        />
+        <>
+          <Preview
+            original={original}
+            close={home}
+            key={source.pdf.loadingTask.docId}
+            source={source}
+            number={number}
+            go={(n) => {
+              compare(false);
+              go(n);
+            }}
+            offset={offset}
+            scope={scope}
+            flip={flip}
+            setFlip={setFlip}
+            update={adjust}
+          />
+          <Controls
+            original={original}
+            compare={active ? compare : undefined}
+            scope={scope}
+            pages={source.pdf.numPages}
+            choose={choose}
+            offset={offset}
+            set={adjust}
+            reset={() => {
+              compare(false);
+              setOffset(zero);
+              setScope("All");
+            }}
+            calibrate={calibrate}
+          />
+        </>
       ) : (
-        <main className="loading">
-          {busy ? "Preparing sheet…" : "Open a PDF to start."}
-        </main>
+        <Start
+          open={open}
+          busy={busy}
+          calibrate={() => {
+            void load(defaults);
+            calibrate();
+          }}
+        />
       )}
-      <Controls
-        scope={scope}
-        pages={source?.pdf.numPages ?? 2}
-        choose={choose}
-        offset={offset}
-        set={adjust}
-        reset={() => {
-          setOffset(zero);
-          setScope("All");
-        }}
-        calibrate={calibrate}
-      />
-      <CalibrationDialog
-        single={source?.pdf.numPages === 1}
-        dialog={dialog}
-        apply={apply}
-        print={print}
-      />
+      <CalibrationDialog dialog={dialog} apply={apply} print={print} />
       {drag && (
         <div className="drop">
           <UploadCloud /> Drop PDF to open

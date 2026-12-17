@@ -34,11 +34,42 @@ async function download(page: Page, action: string) {
 }
 test.beforeEach(async ({ page }) => {
   await page.goto("./");
-  await expect(page.locator("canvas").first()).toBeVisible();
+  await expect(button(page, "Calibrate printer")).toBeVisible();
+  await expect(page.locator("canvas")).toHaveCount(0);
 });
+
+/** Closing the file returns to the two choices without leaking settings. */
+test("drops straight into manual mode and starts over", async ({ page }) => {
+  await drop(page, await job(2));
+  await expect(page.getByText("cards.pdf")).toBeVisible();
+  await expect(button(page, "Show original")).toHaveCount(0);
+  await button(page, "Increase Horizontal").click();
+  await button(page, "Close PDF").click();
+  await expect(button(page, "Calibrate printer")).toBeVisible();
+  const chooser = page.waitForEvent("filechooser");
+  await button(page, "Open PDF").click();
+  await (
+    await chooser
+  ).setFiles({
+    name: "second.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(await job(1)),
+  });
+  await expect(page.getByLabel("Horizontal", { exact: true })).toHaveValue(
+    "0.00",
+  );
+  await expect(page.locator("canvas")).toBeVisible();
+});
+
+async function sample(page: Page) {
+  await button(page, "Calibrate printer").click();
+  await button(page, "Close").click();
+  await expect(page.locator("canvas").first()).toBeVisible();
+}
 test("interactive proof responds to dragging, signed input, guides and reset", async ({
   page,
 }) => {
+  await sample(page);
   const paper = page.getByRole("img", { name: "Page 1 preview" });
   const box = (await paper.boundingBox())!;
   expect(box.width).toBeGreaterThan(250);
@@ -59,23 +90,24 @@ test("interactive proof responds to dragging, signed input, guides and reset", a
     "style",
     /rotate\(-1.25deg\)/,
   );
-  await button(page, "Original").click();
+  await button(page, "Show original").click();
   await expect(page.locator(".art")).toHaveAttribute("style", /rotate\(0deg\)/);
-  await button(page, "Original").click();
+  await button(page, "Show adjusted").click();
   await button(page, "Guides").click();
   await expect(page.locator(".scale")).toHaveCount(0);
   await button(page, "Zoom in").click();
   await expect(paper).toHaveCSS("width", /px$/);
   expect((await paper.boundingBox())!.width).toBeGreaterThan(box.width);
-  await button(page, "Reset").click();
+  await button(page, "Reset all").click();
+  await expect(button(page, "Show original")).toHaveCount(0);
   await expect(x).toHaveValue("0.00");
 });
 
 test("preserves measured back correction after drop, exports, and recovers from bad input", async ({
   page,
 }) => {
-  await button(page, "Test print").click();
-  const apply = button(page, "Apply to even pages");
+  await button(page, "Calibrate printer").click();
+  const apply = button(page, "Apply calibration");
   await expect(apply).toBeDisabled();
   for (const [edge, n] of Object.entries({
     Top: "1.5",
@@ -122,6 +154,7 @@ test("preserves measured back correction after drop, exports, and recovers from 
 
 test("mobile layout and two-sided Letter download", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 780 });
+  await sample(page);
   await expect(page.locator("canvas")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     375,

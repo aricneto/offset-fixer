@@ -14,7 +14,7 @@ import {
   Plus,
   Ruler,
   Layers2,
-  SplitSquareHorizontal,
+  X,
   Move,
 } from "lucide-react";
 import type { PDFPageProxy } from "pdfjs-dist";
@@ -121,6 +121,8 @@ function Scale({
 }
 
 interface Props {
+  original: boolean;
+  close: () => void;
   source: Source;
   number: number;
   go: (page: number) => void;
@@ -133,6 +135,8 @@ interface Props {
 /** The paper clips the moving artwork. Rulers and registration guides stay
  * anchored to the physical sheet and are never part of the exported PDF. */
 export function Preview({
+  original,
+  close,
   source,
   number,
   go,
@@ -145,8 +149,6 @@ export function Preview({
   const active = selected(scope, number);
   const { ref, width, height } = useSpace();
   const [guides, setGuides] = useState(true);
-  const [originalOffset, compare] = useState<Offset>();
-  const original = originalOffset === offset && active;
   const [overlay, showOverlay] = useState(false);
   const [reverse, setReverse] = useState<PDFPageProxy>();
   const [zoom, setZoom] = useState(1);
@@ -178,7 +180,6 @@ export function Preview({
     let live = true;
     setPage(undefined);
     setFailed(false);
-    compare(undefined);
     source.pdf
       .getPage(number)
       .then((p) => {
@@ -241,6 +242,14 @@ export function Preview({
           <FileText />
           <strong title={source.name}>{source.name}</strong>
           {source.sample && <span>Sample</span>}
+          <button
+            className="close"
+            title="Close PDF and start over"
+            aria-label="Close PDF"
+            onClick={close}
+          >
+            <X />
+          </button>
         </div>
         <button
           aria-label="Light table"
@@ -251,16 +260,6 @@ export function Preview({
         >
           <Layers2 />
           <span>Light table</span>
-        </button>
-        <button
-          aria-pressed={original}
-          disabled={!active}
-          title="Show the original page"
-          aria-label="Original"
-          onClick={() => compare(original ? undefined : offset)}
-        >
-          <SplitSquareHorizontal />
-          <span>Original</span>
         </button>
         <button
           aria-pressed={guides}

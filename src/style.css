@@ -210,12 +210,27 @@ h2 {
   letter-spacing: -0.025em;
 }
 .reset {
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--accent);
+  background: var(--tint);
+  border: 1px solid color-mix(in srgb, var(--accent) 48%, transparent);
+}
+.reset:enabled:hover {
+  color: #112d23;
+  background: var(--mint);
+}
+.compare {
+  margin: 13px auto -10px;
   font-size: 13px;
   color: var(--muted);
-  gap: 6px;
-  margin-right: -8px;
-  padding: 0 8px;
-  height: 32px;
+  height: 33px;
+}
+.toolbar .filename .close {
+  height: 27px;
+  width: 27px;
+  padding: 0;
+  flex: none;
 }
 .reset svg,
 .privacy svg {

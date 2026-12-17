@@ -8,6 +8,7 @@ import {
   RotateCcw,
   ScanLine,
   ShieldCheck,
+  Eye,
   ChevronRight,
 } from "lucide-react";
 import { round, type Offset, type Scope } from "./geometry";
@@ -152,6 +153,8 @@ function Adjust({
 }
 
 interface Props {
+  original: boolean;
+  compare?: (on: boolean) => void;
   scope: Scope;
   choose: (scope: Scope) => void;
   offset: Offset;
@@ -162,6 +165,8 @@ interface Props {
 }
 /** Page targeting and signed measurements share one correction state. */
 export function Controls({
+  original,
+  compare,
   scope,
   choose,
   offset,
@@ -175,7 +180,7 @@ export function Controls({
       <div className="row">
         <h2>Adjustments</h2>
         <button className="reset" onClick={reset}>
-          <RotateCcw /> Reset
+          <RotateCcw /> Reset all
         </button>
       </div>
       <div className="target">
@@ -201,6 +206,16 @@ export function Controls({
           change={(n) => set({ ...offset, [axis]: n })}
         />
       ))}
+      {compare && Boolean(offset.x || offset.y || offset.angle) && (
+        <button
+          className="compare"
+          aria-pressed={original}
+          onClick={() => compare(!original)}
+        >
+          <Eye />
+          {original ? "Show adjusted" : "Show original"}
+        </button>
+      )}
       <div className="calibrate">
         <button onClick={calibrate}>
           <ScanLine />

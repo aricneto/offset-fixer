@@ -18,14 +18,13 @@ export interface Proof extends Setup {
   save: boolean;
 }
 interface Props {
-  single: boolean;
   dialog: React.RefObject<HTMLDialogElement | null>;
   apply: (offset: Offset, setup: Setup) => void;
   print: (proof: Proof) => void;
 }
 /** Signed readings are labels on the front, never printer settings.
  * The diagram illustrates the selected bar between its two reference rails. */
-export function CalibrationDialog({ dialog, apply, print, single }: Props) {
+export function CalibrationDialog({ dialog, apply, print }: Props) {
   const [paper, setPaper] = useState<Paper>("A4");
   const [flip, setFlip] = useState<Flip>("Long edge");
   const [slant, setSlant] = useState(true);
@@ -206,7 +205,7 @@ export function CalibrationDialog({ dialog, apply, print, single }: Props) {
               : "Enter four readings from −3 to +3 mm."}
           </output>
           <button className="primary" disabled={!ready}>
-            {single ? "Apply to this page" : "Apply to even pages"}{" "}
+            Apply calibration
             <ArrowRight />
           </button>
         </form>

@@ -1,0 +1,120 @@
+/* Both starting points are full click targets, even outside the action label. */
+.start {
+  grid-column: 1/-1;
+  grid-template-rows: 1fr;
+  place-items: center;
+  overflow: auto;
+  padding: 36px 22px;
+}
+.choices {
+  display: grid;
+  width: min(780px, 100%);
+  grid-template-columns: 1fr 1fr;
+  gap: 22px;
+  margin-bottom: 14px;
+}
+.choices button {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  flex-direction: column;
+  padding: 37px 16px 39px;
+  height: auto;
+  gap: 0;
+  transition:
+    border-color 0.2s,
+    background 0.2s;
+}
+.choices .manual {
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 65%, var(--line));
+  background: color-mix(in srgb, var(--surface) 91%, var(--tint));
+}
+.choices button:hover {
+  background: color-mix(in srgb, var(--surface) 85%, var(--tint));
+  border-color: var(--accent);
+}
+.choices strong {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+  margin: 23px 0 6px;
+}
+.choices span {
+  font-size: 14px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.choices b {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  padding: 0 20px;
+  height: 42px;
+  margin-top: 27px;
+  border-radius: 8px;
+  background: var(--hover);
+  border: 1px solid var(--track);
+  font-weight: 600;
+}
+.choices .manual b {
+  background: var(--mint);
+  color: #123127;
+  border-color: transparent;
+}
+.choices .privacy {
+  grid-column: 1/-1;
+  margin-top: 6px;
+  font-size: 13px;
+}
+.choices .diagram {
+  width: 210px;
+  height: 143px;
+  color: var(--muted);
+}
+@media (max-width: 760px) {
+  .start {
+    min-height: calc(100svh - 58px);
+    height: auto;
+  }
+  .app:has(.start) header .theme {
+    display: flex;
+  }
+}
+@media (max-width: 680px) {
+  .start {
+    padding: 20px 16px;
+  }
+  .choices {
+    grid-template-columns: 1fr;
+    max-width: 410px;
+    gap: 14px;
+    margin: 0;
+  }
+  .choices button {
+    padding: 20px 10px;
+    border-radius: 14px;
+  }
+  .choices .diagram {
+    height: 90px;
+    width: 136px;
+  }
+  .choices strong {
+    font-size: 21px;
+    margin: 9px 0 3px;
+  }
+  .choices b {
+    margin-top: 16px;
+    height: 38px;
+  }
+  .choices span {
+    font-size: 13px;
+  }
+}
+@media (max-height: 700px) and (max-width: 680px) {
+  .choices .diagram {
+    height: 68px;
+  }
+  .choices button {
+    padding: 13px 8px;
+  }
+}
