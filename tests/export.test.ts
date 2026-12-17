@@ -1,9 +1,45 @@
 /** Read back real PDF drawing instructions with an independent renderer. */
 import { it, expect } from "vitest";
-import { PDFDocument, PDFName, degrees } from "pdf-lib";
+import { PDFDocument, PDFName, PDFRef, degrees } from "pdf-lib";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { correct } from "../src/export";
 import { pt, zero } from "../src/geometry";
+
+it("writes a single xref entry after an incremental catalog replacement", async () => {
+  const doc = await PDFDocument.create();
+  doc.addPage().drawText("Proof");
+  const root = doc.context.trailerInfo.Root as PDFRef;
+  const pages = doc.catalog.get(PDFName.of("Pages"));
+  const original = Buffer.from(await doc.save({ useObjectStreams: false }));
+  const previous = original.toString("latin1").match(/startxref\s+(\d+)/)![1];
+  const replacement =
+    root.objectNumber +
+    " 1 obj\n<< /Type /Catalog /Pages " +
+    pages +
+    " /PageMode /UseOutlines >>\nendobj\n";
+  const trailer =
+    "xref\n" +
+    root.objectNumber +
+    " 1\n" +
+    String(original.length).padStart(10, "0") +
+    " 00001 n \ntrailer\n<< /Size " +
+    (doc.context.largestObjectNumber + 1) +
+    " /Root " +
+    root.objectNumber +
+    " 1 R /Prev " +
+    previous +
+    " >>\nstartxref\n" +
+    (original.length + replacement.length) +
+    "\n%%EOF";
+  const file = Buffer.concat([original, Buffer.from(replacement + trailer)]);
+  const result = await correct(file, { ...zero, x: 1 }, "All");
+  const saved = await PDFDocument.load(result);
+  expect(saved.catalog.get(PDFName.of("PageMode"))?.toString()).toBe(
+    "/UseOutlines",
+  );
+  expect(saved.context.lookup(root)).toBeUndefined();
+  expect(saved.getPageCount()).toBe(1);
+});
 
 async function fixture() {
   const doc = await PDFDocument.create();

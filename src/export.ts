@@ -3,6 +3,7 @@ import {
   PDFArray,
   PDFName,
   PDFNumber,
+  PDFRef,
   PDFDict,
   pushGraphicsState,
   popGraphicsState,
@@ -12,6 +13,27 @@ import {
   endPath,
 } from "pdf-lib";
 import { matrix, selected, type Offset, type Scope } from "./geometry";
+
+/** Incremental saves can reuse an object number at a higher generation.
+ * pdf-lib retains the obsolete objects too, but a new cross-reference table
+ * can have only one entry for each number. Honor the active trailer root. */
+function discardOldGenerations(doc: PDFDocument) {
+  const ctx = doc.context;
+  const current = new Map<number, PDFRef>();
+  for (const [ref] of ctx.enumerateIndirectObjects()) {
+    const prior = current.get(ref.objectNumber);
+    if (!prior) {
+      current.set(ref.objectNumber, ref);
+      continue;
+    }
+    const replace =
+      ref === ctx.trailerInfo.Root ||
+      (prior !== ctx.trailerInfo.Root &&
+        ref.generationNumber > prior.generationNumber);
+    ctx.delete(replace ? prior : ref);
+    if (replace) current.set(ref.objectNumber, ref);
+  }
+}
 
 /** Annotations have separate appearance streams. Avoid an incorrect print if
  * a stamp or field would stay behind when the page artwork moves. */
@@ -32,6 +54,7 @@ function checkAnnotations(items?: PDFArray) {
 export async function correct(bytes: Uint8Array, offset: Offset, scope: Scope) {
   if (!offset.x && !offset.y && !offset.angle) return bytes.slice();
   const doc = await PDFDocument.load(bytes, { updateMetadata: false });
+  discardOldGenerations(doc);
   const ctx = doc.context;
   doc.getPages().forEach((page, index) => {
     if (!selected(scope, index + 1)) return;
