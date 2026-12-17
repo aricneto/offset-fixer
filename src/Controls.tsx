@@ -9,6 +9,8 @@ import {
   ScanLine,
   ShieldCheck,
   Eye,
+  CircleCheck,
+  FolderOpen,
   ChevronRight,
 } from "lucide-react";
 import { round, type Offset, type Scope } from "./geometry";
@@ -153,6 +155,9 @@ function Adjust({
 }
 
 interface Props {
+  calibrated: boolean;
+  sample: boolean;
+  open: () => void;
   original: boolean;
   compare?: (on: boolean) => void;
   scope: Scope;
@@ -165,6 +170,9 @@ interface Props {
 }
 /** Page targeting and signed measurements share one correction state. */
 export function Controls({
+  calibrated,
+  sample,
+  open,
   original,
   compare,
   scope,
@@ -184,6 +192,25 @@ export function Controls({
         </button>
       </div>
       <div className="target">
+        {calibrated && (
+          <section className="ready">
+            <strong role="status">
+              <CircleCheck />
+              {sample ? "Calibration ready" : "Calibration applied"}
+            </strong>
+            <p>
+              {sample
+                ? "Open or drop your PDF, then choose all, even or odd pages."
+                : "Open another PDF to reuse these settings."}
+            </p>
+            {sample && (
+              <button onClick={open} className="primary">
+                <FolderOpen />
+                Open your PDF
+              </button>
+            )}
+          </section>
+        )}
         <h3>Apply to</h3>
         <div className="segments" role="group" aria-label="Apply to">
           {(["All", "Even", "Odd"] as const).map((s) => (

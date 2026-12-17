@@ -66,7 +66,7 @@ test("keeps PDF libraries off the start screen and accepts a mobile file choice"
   await expect(page.getByLabel("Vertical", { exact: true })).toHaveValue(
     "-1.25",
   );
-  const { doc } = await download(page, "Export PDF");
+  const { doc } = await download(page, "Export adjusted PDF");
   expect(doc.getPageCount()).toBe(2);
 });
 
@@ -154,6 +154,8 @@ test("preserves measured back correction after drop, exports, and recovers from 
   await expect(page.locator("output")).toContainText("0°");
   await page.getByLabel("Calculate slant").check();
   await apply.click();
+  await expect(button(page, "Open your PDF")).toBeVisible();
+  await expect(page.getByText("Calibration ready")).toBeVisible();
   await expect(page.getByLabel("Page number")).toHaveValue("2");
   await drop(page, await job(3));
   await expect(page.getByText("cards.pdf")).toBeVisible();
@@ -167,7 +169,9 @@ test("preserves measured back correction after drop, exports, and recovers from 
   await expect(page.getByLabel("Rotation", { exact: true })).toHaveValue(
     "0.25",
   );
-  const { name, doc } = await download(page, "Export PDF");
+  await expect(page.getByText("Calibration applied")).toBeVisible();
+  const { name, doc } = await download(page, "Export adjusted PDF");
+  await expect(page.getByText("Exported adjusted PDF")).toBeVisible();
   expect(name).toBe("cards-adjusted.pdf");
   expect(doc.getPageCount()).toBe(3);
   expect(doc.getPage(1).getSize()).toEqual({ width: 300, height: 420 });

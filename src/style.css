@@ -241,6 +241,40 @@ h2 {
   border-bottom: 1px solid var(--line);
   padding-bottom: 25px;
 }
+/* Keep the next action together with the page selector it affects. */
+.ready {
+  margin-bottom: 18px;
+  font-size: 13px;
+}
+.ready strong {
+  color: var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.ready p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+.ready button {
+  width: 100%;
+  margin-top: 12px;
+}
+.notice.success {
+  color: var(--accent);
+  pointer-events: none;
+}
+@media (max-width: 1020px) {
+  header .dropHint {
+    display: none;
+  }
+}
+@media (max-width: 540px) {
+  header .primary span {
+    display: none;
+  }
+}
 h3,
 .adjust label {
   font-size: 14px;

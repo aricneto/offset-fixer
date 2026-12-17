@@ -32,6 +32,13 @@ export function App() {
   const [light, toggle] = useState(false);
   const [notice, notify] = useState("");
   const [original, compare] = useState(false);
+  const [calibrated, setCalibrated] = useState(false);
+  const [exported, setExported] = useState(false);
+  useEffect(() => {
+    if (!exported) return;
+    const timer = setTimeout(() => setExported(false), 3000);
+    return () => clearTimeout(timer);
+  }, [exported]);
   const dialog = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const request = useRef(0);
@@ -41,6 +48,8 @@ export function App() {
   const calibrate = () => dialog.current?.showModal();
   const open = () => file.current?.click();
   function home() {
+    setCalibrated(false);
+    setExported(false);
     ++request.current;
     setSource(undefined);
     pending(false);
@@ -53,6 +62,7 @@ export function App() {
 
   /** An older read can finish after a second drop. Only the latest one wins. */
   async function load(input: File | Setup, chosen?: Scope) {
+    setExported(false);
     const id = ++request.current;
     pending(true);
     notify("");
@@ -125,6 +135,7 @@ export function App() {
   }
   function apply(value: Offset, setup: Setup) {
     dialog.current?.close();
+    setCalibrated(true);
     setOffset(value);
     setFlip(setup.flip);
     if (source?.sample || !source) void load(setup, "Even");
@@ -133,6 +144,7 @@ export function App() {
   }
   async function save() {
     if (!source || busy) return;
+    setExported(false);
     pending(true);
     notify("");
     try {
@@ -142,6 +154,7 @@ export function App() {
         new Uint8Array(bytes),
         source.name.replace(/\.pdf$/i, "") + "-adjusted.pdf",
       );
+      setExported(true);
     } catch (e) {
       notify(e instanceof Error ? e.message : "Unable to export this PDF.");
     } finally {
@@ -234,12 +247,12 @@ export function App() {
             </button>
             <button
               className="primary"
-              aria-label="Export PDF"
+              aria-label="Export adjusted PDF"
               disabled={busy || !source}
               onClick={save}
             >
               <Download />
-              <span>Export PDF</span>
+              <span>Export adjusted PDF</span>
             </button>
           </>
         )}
@@ -263,6 +276,9 @@ export function App() {
             update={adjust}
           />
           <Controls
+            calibrated={calibrated}
+            sample={source.sample}
+            open={open}
             original={original}
             compare={active ? compare : undefined}
             scope={scope}
@@ -271,6 +287,7 @@ export function App() {
             offset={offset}
             set={adjust}
             reset={() => {
+              setCalibrated(false);
               compare(false);
               setOffset(zero);
               setScope("All");
@@ -289,6 +306,12 @@ export function App() {
         />
       )}
       <CalibrationDialog dialog={dialog} apply={apply} print={print} />
+      {exported && !notice && (
+        <div className="notice success" role="status">
+          <Download />
+          Exported adjusted PDF
+        </div>
+      )}
       {drag && (
         <div className="drop">
           <UploadCloud /> Drop PDF to open
