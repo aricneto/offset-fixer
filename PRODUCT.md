@@ -11,7 +11,7 @@ React, TypeScript and Vite for a static site on GitHub Pages.
 People correcting a printer's repeatable drift, including duplex board game prints.
 
 ## Product Purpose
-Make a small physical correction obvious on screen. Let someone try it on an interactive sample, drop their own PDF anywhere, adjust either axis or rotation, and download a copy.
+Offer two starting points. Open or drop a PDF for manual adjustment, or calibrate a printer with a two-sided test sheet. Preview position and angle changes immediately and export a separate print copy.
 
 ## Operating Context
-Users may already know the correction or need a duplex test sheet to measure it. Keep instructions short and show adjustments directly on the page.
+Users may know the correction or need to measure it. Preserve the correction when they drop a document after calibration. Keep instructions short and show adjustments directly on the page.
