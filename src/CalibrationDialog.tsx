@@ -18,15 +18,16 @@ export interface Proof extends Setup {
   save: boolean;
 }
 interface Props {
+  initial: Setup;
   dialog: React.RefObject<HTMLDialogElement | null>;
   apply: (offset: Offset, setup: Setup) => void;
   print: (proof: Proof) => void;
 }
 /** Signed readings are labels on the front, never printer settings.
  * The diagram illustrates the selected bar between its two reference rails. */
-export function CalibrationDialog({ dialog, apply, print }: Props) {
-  const [paper, setPaper] = useState<Paper>("A4");
-  const [flip, setFlip] = useState<Flip>("Long edge");
+export function CalibrationDialog({ dialog, apply, print, initial }: Props) {
+  const [paper, setPaper] = useState<Paper>(initial.paper);
+  const [flip, setFlip] = useState<Flip>(initial.flip);
   const [slant, setSlant] = useState(true);
   const [values, change] = useState({
     top: "",

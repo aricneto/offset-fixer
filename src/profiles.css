@@ -1,0 +1,107 @@
+/* Reuse the proof inspector typography for both stored and pending settings. */
+.profiles label {
+  align-items: stretch;
+  flex-direction: column;
+  font-size: 13px;
+}
+.profiles input {
+  background: var(--well);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 10px;
+  font-size: 15px;
+}
+.profiles .summary {
+  margin: 13px 0;
+  display: grid;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.profile {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+.profile strong {
+  overflow-wrap: anywhere;
+}
+.profile .remove {
+  color: var(--muted);
+}
+.profile .summary {
+  margin-top: 4px;
+}
+.profile > .outline {
+  color: var(--accent);
+}
+.profiles [role="alert"] {
+  color: var(--ink);
+}
+.saveCalibration {
+  color: var(--accent);
+  font-size: 13px;
+  gap: 6px;
+  padding-inline: 7px;
+  margin: 10px auto 0;
+}
+.saveCalibration svg {
+  width: 16px;
+}
+.ready .saveCalibration {
+  margin: 4px auto -6px;
+}
+.ready .saveCalibration:hover {
+  background: var(--hover);
+}
+.savedList {
+  color: var(--muted);
+  font-size: 13px;
+}
+@media (max-width: 1190px) {
+  header:has(.savedList) .dropHint {
+    display: none;
+  }
+}
+@media (max-width: 1000px) {
+  .savedList span {
+    display: none;
+  }
+  .savedList {
+    width: 34px;
+    padding: 0;
+  }
+}
+/* Keep the save acknowledgement above the mobile paper, clear of the
+   file chooser and the page scope immediately below the preview. */
+@media (max-width: 760px) {
+  .notice.success {
+    top: 66px;
+    bottom: auto;
+  }
+}
+@media (min-width: 420px) {
+  header:not(:has(.open)) .savedList {
+    width: auto;
+    padding: 0 10px;
+  }
+  header:not(:has(.open)) .savedList span {
+    display: inline;
+  }
+}
+@media (max-width: 590px) {
+  header:has(.savedList) .primary span {
+    display: none;
+  }
+}
+@media (max-width: 375px) {
+  header:has(.savedList) {
+    gap: 3px;
+    padding: 0 7px;
+  }
+  header:has(.savedList) .outline,
+  header:has(.savedList) .primary {
+    width: 34px;
+    padding: 0;
+  }
+}

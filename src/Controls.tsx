@@ -11,6 +11,7 @@ import {
   Eye,
   CircleCheck,
   FolderOpen,
+  Bookmark,
   ChevronRight,
 } from "lucide-react";
 import { round, type Offset, type Scope } from "./geometry";
@@ -155,6 +156,7 @@ function Adjust({
 }
 
 interface Props {
+  saveCalibration: () => void;
   calibrated: boolean;
   sample: boolean;
   open: () => void;
@@ -170,6 +172,7 @@ interface Props {
 }
 /** Page targeting and signed measurements share one correction state. */
 export function Controls({
+  saveCalibration,
   calibrated,
   sample,
   open,
@@ -183,6 +186,12 @@ export function Controls({
   calibrate,
   pages,
 }: Props) {
+  const saveButton = (
+    <button className="saveCalibration" onClick={saveCalibration}>
+      <Bookmark />
+      Save calibration
+    </button>
+  );
   return (
     <aside>
       <div className="row">
@@ -209,6 +218,7 @@ export function Controls({
                 Open your PDF
               </button>
             )}
+            {saveButton}
           </section>
         )}
         <h3>Apply to</h3>
@@ -243,6 +253,9 @@ export function Controls({
           {original ? "Show adjusted" : "Show original"}
         </button>
       )}
+      {!calibrated &&
+        Boolean(offset.x || offset.y || offset.angle) &&
+        saveButton}
       <div className="calibrate">
         <button onClick={calibrate}>
           <ScanLine />

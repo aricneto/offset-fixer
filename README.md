@@ -7,7 +7,7 @@ A browser workspace for compensating for printer drift. Choose **Open PDF**, dro
 - Choose all, even or odd pages. Page 1 is the first page of the file, regardless of printed labels.
 - Drag the page or enter measurements. Positive values move right, down or clockwise. Rotation happens around the displayed crop center before translation. Use the fields for values beyond the sliders, up to ±100 mm and ±180°. Double-click a slider to zero that axis.
 - **Light table** mirrors the paired page for the chosen flip edge. It pairs 1 with 2, 3 with 4, and so on. Different paper sizes cannot be compared. **Show original** temporarily hides the correction in the preview.
-- **Export PDF** creates a copy with the same paper boxes. The original remains untouched. Anything moved off the sheet is clipped. Print at actual size.
+- **Export adjusted PDF** creates a copy with the same paper boxes. The original remains untouched. Anything moved off the sheet is clipped. Print at actual size.
 
 ## Calibrate a duplex printer
 
@@ -17,6 +17,14 @@ A browser workspace for compensating for printer drift. Choose **Open PDF**, dro
 4. **Apply calibration** targets even pages for a duplex document. A one-page file is treated as a separate back. Drop the job into the workspace to reuse the correction. Select **Test current offsets** for a verification print. Look for the zero marks on the corrected sheet.
 
 Use consistent tray, paper orientation and printer settings. This compensates repeatable rigid misalignment. Feed variation, stretching and paper distortion can remain.
+
+## Reuse a calibration
+
+When **Calibration ready** appears, choose **Open your PDF** or drop the file anywhere. Switch between all, even and odd pages as needed. **Save calibration** stores a named snapshot of the current offsets, rotation, page selection, paper and flip edge. You can also save manual adjustments.
+
+Use **Saved calibrations** in the header to apply a snapshot to an open PDF or start with a test sheet. The bookmark icon opens the same list on small screens. Deleting a saved calibration leaves current adjustments intact.
+
+Settings live in this browser's local storage for this site. They do not transfer between localhost and GitHub Pages. Clearing site data removes them. PDF files and their filenames are never saved with a calibration.
 
 ## Local development
 

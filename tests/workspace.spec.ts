@@ -236,3 +236,73 @@ test("light table mirrors the paired sheet and skips the unpaired page", async (
   await expect(button(page, "Light table")).toBeDisabled();
   await expect(page.locator("canvas")).toHaveCount(1);
 });
+
+/** Saved settings work from a fresh tab and with an existing job. */
+test("saves a named calibration, applies it after reload and deletes it", async ({
+  page,
+}) => {
+  await button(page, "Calibrate printer").click();
+  await page.getByRole("combobox", { name: "Paper" }).selectOption("Letter");
+  await page
+    .getByRole("combobox", { name: "Flip on" })
+    .selectOption("Short edge");
+  for (const name of ["Top", "Bottom", "Left", "Right"])
+    await page.getByLabel(name, { exact: true }).fill("1");
+  await button(page, "Apply calibration").click();
+  await expect(page.getByLabel("Page number")).toHaveValue("2");
+  await button(page, "Odd").click();
+  await button(page, "Save calibration").click();
+  await page.getByLabel("Calibration name").fill("Inkjet");
+  await button(page, "Save").click();
+  await expect(page.getByText("Calibration saved")).toBeVisible();
+  await page.reload();
+  await button(page, "Saved calibrations").click();
+  await expect(page.getByText("Letter · Short edge · Odd pages")).toBeVisible();
+  await button(page, "Apply calibration").click();
+  await expect(page.getByText("Calibration ready")).toBeVisible();
+  await expect(button(page, "Odd")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Horizontal", { exact: true })).toHaveValue(
+    "-1.00",
+  );
+  await expect(page.getByLabel("Vertical", { exact: true })).toHaveValue(
+    "1.00",
+  );
+  const choice = page.waitForEvent("filechooser");
+  await button(page, "Open your PDF").click();
+  await (
+    await choice
+  ).setFiles({
+    name: "trip.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from(await job(3)),
+  });
+  await expect(page.getByText("trip.pdf")).toBeVisible();
+  await expect(button(page, "Odd")).toHaveAttribute("aria-pressed", "true");
+  await button(page, "All pages").click();
+  await expect(button(page, "All pages")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await button(page, "Reset all").click();
+  await page.setViewportSize({ width: 360, height: 780 });
+  await button(page, "Saved calibrations").click();
+  await button(page, "Apply calibration").click();
+  await expect(page.getByText("trip.pdf")).toBeVisible();
+  await expect(button(page, "Odd")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Horizontal", { exact: true })).toHaveValue(
+    "-1.00",
+  );
+  await button(page, "Test print").click();
+  await expect(page.getByRole("combobox", { name: "Paper" })).toHaveValue(
+    "Letter",
+  );
+  await expect(page.getByRole("combobox", { name: "Flip on" })).toHaveValue(
+    "Short edge",
+  );
+  await button(page, "Close").click();
+  await button(page, "Saved calibrations").click();
+  await button(page, "Delete Inkjet").click();
+  await button(page, "Confirm delete").click();
+  await expect(button(page, "Saved calibrations")).toHaveCount(0);
+  await expect(page.getByText("trip.pdf")).toBeVisible();
+});

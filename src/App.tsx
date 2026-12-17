@@ -8,12 +8,15 @@ import {
   UploadCloud,
   X,
   FileUp,
+  Bookmark,
 } from "lucide-react";
 import { Controls } from "./Controls";
 import { Start } from "./Start";
 import { Preview } from "./Preview";
 import { CalibrationDialog, type Proof, type Setup } from "./CalibrationDialog";
 import { read, download, type Source } from "./document";
+import { ProfileDialog } from "./ProfileDialog";
+import { readProfiles } from "./profiles";
 import { zero, selected, type Scope, type Offset } from "./geometry";
 
 const defaults: Setup = { paper: "A4", flip: "Long edge" };
@@ -25,6 +28,9 @@ export function App() {
   const [source, setSource] = useState<Source>();
   const [scope, setScope] = useState<Scope>("All");
   const [flip, setFlip] = useState(defaults.flip);
+  const [paper, setPaper] = useState(defaults.paper);
+  const [profiles, setProfiles] = useState(readProfiles);
+  const [profileMode, showProfiles] = useState<"save" | "list">();
   const [offset, setOffset] = useState(zero);
   const [number, go] = useState(1);
   const [busy, pending] = useState(false);
@@ -33,12 +39,17 @@ export function App() {
   const [notice, notify] = useState("");
   const [original, compare] = useState(false);
   const [calibrated, setCalibrated] = useState(false);
-  const [exported, setExported] = useState(false);
+  const [success, report] = useState("");
   useEffect(() => {
-    if (!exported) return;
-    const timer = setTimeout(() => setExported(false), 3000);
+    if (!success) return;
+    const timer = setTimeout(() => report(""), 3000);
     return () => clearTimeout(timer);
-  }, [exported]);
+  }, [success]);
+  useEffect(() => {
+    const refresh = () => setProfiles(readProfiles());
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, []);
   const dialog = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const request = useRef(0);
@@ -49,7 +60,8 @@ export function App() {
   const open = () => file.current?.click();
   function home() {
     setCalibrated(false);
-    setExported(false);
+    report("");
+    setPaper(defaults.paper);
     ++request.current;
     setSource(undefined);
     pending(false);
@@ -62,7 +74,7 @@ export function App() {
 
   /** An older read can finish after a second drop. Only the latest one wins. */
   async function load(input: File | Setup, chosen?: Scope) {
-    setExported(false);
+    report("");
     const id = ++request.current;
     pending(true);
     notify("");
@@ -111,6 +123,7 @@ export function App() {
         return;
       }
       dialog.current?.close();
+      showProfiles(undefined);
       void load(files[0]);
     }
     window.addEventListener("dragover", over);
@@ -133,18 +146,25 @@ export function App() {
     setOffset(value);
     if (!active) choose(scope);
   }
-  function apply(value: Offset, setup: Setup) {
+  /** A measured back correction starts on even pages. Saved settings carry
+   * the user's explicit scope, including a later manual change to Odd or All. */
+  function apply(value: Offset, setup: Setup, target: Scope = "Even") {
     dialog.current?.close();
+    showProfiles(undefined);
+    notify("");
+    setPaper(setup.paper);
     setCalibrated(true);
     setOffset(value);
     setFlip(setup.flip);
-    if (source?.sample || !source) void load(setup, "Even");
-    else if (source.pdf.numPages === 1) choose("All");
-    else choose("Even");
+    if (source?.sample || !source) void load(setup, target);
+    else if (target === "Even" && source.pdf.numPages === 1) {
+      choose("All");
+      notify("Only one page. Offsets now apply to that page.");
+    } else choose(target);
   }
   async function save() {
     if (!source || busy) return;
-    setExported(false);
+    report("");
     pending(true);
     notify("");
     try {
@@ -154,7 +174,7 @@ export function App() {
         new Uint8Array(bytes),
         source.name.replace(/\.pdf$/i, "") + "-adjusted.pdf",
       );
-      setExported(true);
+      report("Exported adjusted PDF");
     } catch (e) {
       notify(e instanceof Error ? e.message : "Unable to export this PDF.");
     } finally {
@@ -227,6 +247,17 @@ export function App() {
           }}
         />
         <div className="spacer" />
+        {profiles.length > 0 && (
+          <button
+            className="savedList"
+            title="Saved calibrations"
+            aria-label="Saved calibrations"
+            onClick={() => showProfiles("list")}
+          >
+            <Bookmark />
+            <span>Saved calibrations</span>
+          </button>
+        )}
         <button
           className="theme"
           aria-label={light ? "Dark theme" : "Light theme"}
@@ -276,6 +307,7 @@ export function App() {
             update={adjust}
           />
           <Controls
+            saveCalibration={() => showProfiles("save")}
             calibrated={calibrated}
             sample={source.sample}
             open={open}
@@ -305,11 +337,32 @@ export function App() {
           }}
         />
       )}
-      <CalibrationDialog dialog={dialog} apply={apply} print={print} />
-      {exported && !notice && (
+      <CalibrationDialog
+        key={paper + flip}
+        initial={{ paper, flip }}
+        dialog={dialog}
+        apply={apply}
+        print={print}
+      />
+      {profileMode && (
+        <ProfileDialog
+          profiles={profiles}
+          current={
+            profileMode === "save" ? { offset, paper, flip, scope } : undefined
+          }
+          close={() => showProfiles(undefined)}
+          update={(next) => {
+            setProfiles(next);
+            notify("");
+            if (profileMode === "save") report("Calibration saved");
+          }}
+          restore={(item) => apply(item.offset, item, item.scope)}
+        />
+      )}
+      {success && !notice && (
         <div className="notice success" role="status">
-          <Download />
-          Exported adjusted PDF
+          {success === "Calibration saved" ? <Bookmark /> : <Download />}
+          {success}
         </div>
       )}
       {drag && (
