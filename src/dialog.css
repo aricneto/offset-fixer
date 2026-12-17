@@ -1,0 +1,163 @@
+/* Native dialog focus containment leaves the proof and edits intact. */
+dialog {
+  background: var(--surface);
+  color: var(--ink);
+  width: min(445px, 94vw);
+  max-height: 94dvh;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 23px;
+  box-shadow: 0 16px 56px #0005;
+}
+dialog::backdrop {
+  background: #080b0eb0;
+}
+dialog p,
+dialog output {
+  font-size: 13px;
+  color: var(--muted);
+  display: block;
+  margin-top: 11px;
+}
+.pair,
+.readings,
+.printrow {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  margin-top: 18px;
+}
+.pair label,
+.readings label {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 550;
+  text-transform: capitalize;
+  min-width: 0;
+  grid-template-columns: 100%;
+}
+dialog select,
+dialog input[type="number"] {
+  width: 100%;
+  background: var(--well);
+  border: 1px solid var(--line);
+  padding: 8px;
+  border-radius: 6px;
+  font-size: 14px;
+}
+dialog input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.checks {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 32px;
+  margin: 11px 0;
+  font-size: 13px;
+}
+.checks button {
+  font-size: 13px;
+  height: 30px;
+  color: var(--muted);
+}
+.printrow {
+  margin-top: 10px;
+  grid-template-columns: 1.25fr 1fr;
+}
+.printrow button {
+  padding: 0 4px;
+  font-size: 13px;
+}
+dialog form {
+  border-top: 1px solid var(--line);
+  padding-top: 20px;
+  margin-top: 22px;
+}
+dialog h3 {
+  font-size: 16px;
+}
+.example {
+  margin-top: 12px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.example svg {
+  width: 114px;
+  height: 61px;
+  background: white;
+  border-radius: 6px;
+  stroke-width: 0;
+}
+.example p {
+  margin: 0;
+}
+.readings {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+dialog output {
+  white-space: pre-wrap;
+  text-align: center;
+}
+dialog .primary {
+  width: 100%;
+  margin-top: 14px;
+  height: 43px;
+}
+.drop,
+.notice {
+  position: fixed;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  z-index: 8;
+}
+.drop {
+  inset: 10px;
+  background: var(--surface);
+  opacity: 0.96;
+  color: var(--accent);
+  border: 2px dashed;
+  border-radius: 15px;
+  font-size: 24px;
+  pointer-events: none;
+}
+.drop svg {
+  width: 33px;
+  height: 33px;
+}
+.notice {
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90vw;
+  background: var(--hover);
+  border: 1px solid var(--line);
+  padding: 8px 10px 8px 16px;
+  border-radius: 10px;
+  box-shadow: 0 4px 16px #0004;
+}
+@media (max-width: 410px) {
+  dialog {
+    padding: 15px;
+  }
+  .printrow {
+    gap: 6px;
+  }
+  .printrow button {
+    font-size: 12px;
+  }
+  .example svg {
+    width: 95px;
+  }
+  .readings input[type="number"] {
+    padding: 6px 3px;
+  }
+}

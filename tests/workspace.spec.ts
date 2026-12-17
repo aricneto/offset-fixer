@@ -1,0 +1,146 @@
+/** Exercise the bundled worker, native file events, print dialog and downloads. */
+import { test, expect, type Page } from "@playwright/test";
+import { PDFDocument } from "pdf-lib";
+import { readFile } from "node:fs/promises";
+import { pt } from "../src/geometry";
+
+const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+async function drop(page: Page, bytes: Uint8Array, name = "cards.pdf") {
+  await page.evaluate(
+    ({ bytes, name }) => {
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(
+        new File([new Uint8Array(bytes)], name, { type: "application/pdf" }),
+      );
+      window.dispatchEvent(new DragEvent("drop", { dataTransfer }));
+    },
+    { bytes: Array.from(bytes), name },
+  );
+}
+async function job(pages: number) {
+  const pdf = await PDFDocument.create();
+  for (let i = 0; i < pages; i++) pdf.addPage([300, 420]).drawText("Card " + i);
+  return pdf.save();
+}
+async function download(page: Page, action: string) {
+  const event = page.waitForEvent("download");
+  await button(page, action).click();
+  const file = await event;
+  return {
+    name: file.suggestedFilename(),
+    doc: await PDFDocument.load(await readFile(await file.path())),
+  };
+}
+test.beforeEach(async ({ page }) => {
+  await page.goto("./");
+  await expect(page.locator("canvas").first()).toBeVisible();
+});
+test("interactive proof responds to dragging, signed input, guides and reset", async ({
+  page,
+}) => {
+  const paper = page.getByRole("img", { name: "Page 1 preview" });
+  const box = (await paper.boundingBox())!;
+  expect(box.width).toBeGreaterThan(250);
+  await page.mouse.move(box.x + 30, box.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(
+    box.x + 30 + box.width / 21,
+    box.y + 30 - box.height / 29.7,
+  );
+  await page.mouse.up();
+  const x = page.getByLabel("Horizontal", { exact: true });
+  expect(Number(await x.inputValue())).toBeCloseTo(10, 0);
+  expect(
+    Number(await page.getByLabel("Vertical", { exact: true }).inputValue()),
+  ).toBeCloseTo(-10, 0);
+  await page.getByLabel("Rotation", { exact: true }).fill("-1.25");
+  await expect(page.locator(".art")).toHaveAttribute(
+    "style",
+    /rotate\(-1.25deg\)/,
+  );
+  await button(page, "Original").click();
+  await expect(page.locator(".art")).toHaveAttribute("style", /rotate\(0deg\)/);
+  await button(page, "Original").click();
+  await button(page, "Guides").click();
+  await expect(page.locator(".scale")).toHaveCount(0);
+  await button(page, "Zoom in").click();
+  await expect(paper).toHaveCSS("width", /px$/);
+  expect((await paper.boundingBox())!.width).toBeGreaterThan(box.width);
+  await button(page, "Reset").click();
+  await expect(x).toHaveValue("0.00");
+});
+
+test("preserves measured back correction after drop, exports, and recovers from bad input", async ({
+  page,
+}) => {
+  await button(page, "Test print").click();
+  const apply = button(page, "Apply to even pages");
+  await expect(apply).toBeDisabled();
+  for (const [edge, n] of Object.entries({
+    Top: "1.5",
+    Bottom: "0.5",
+    Left: "-0.75",
+    Right: "-0.25",
+  })) {
+    await page.getByLabel(edge, { exact: true }).fill(n);
+  }
+  await expect(page.locator("output")).toContainText("0.25°");
+  await page.getByLabel("Calculate slant").uncheck();
+  await expect(page.locator("output")).toContainText("0°");
+  await page.getByLabel("Calculate slant").check();
+  await apply.click();
+  await expect(page.getByLabel("Page number")).toHaveValue("2");
+  await drop(page, await job(3));
+  await expect(page.getByText("cards.pdf")).toBeVisible();
+  await expect(button(page, "Even")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByLabel("Horizontal", { exact: true })).toHaveValue(
+    "1.00",
+  );
+  await expect(page.getByLabel("Vertical", { exact: true })).toHaveValue(
+    "0.50",
+  );
+  await expect(page.getByLabel("Rotation", { exact: true })).toHaveValue(
+    "0.25",
+  );
+  const { name, doc } = await download(page, "Export PDF");
+  expect(name).toBe("cards-adjusted.pdf");
+  expect(doc.getPageCount()).toBe(3);
+  expect(doc.getPage(1).getSize()).toEqual({ width: 300, height: 420 });
+  await button(page, "Previous page").click();
+  await expect(page.getByText("Page excluded")).toBeVisible();
+  await drop(page, new Uint8Array([1, 2, 3]));
+  await expect(page.getByRole("alert")).toContainText("Could not read");
+  await expect(page.getByText("cards.pdf")).toBeVisible();
+  await drop(page, await job(1), "single.pdf");
+  await expect(button(page, "Even")).toBeDisabled();
+  await expect(button(page, "All pages")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+});
+
+test("mobile layout and two-sided Letter download", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 780 });
+  await expect(page.locator("canvas")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    375,
+  );
+  await button(page, "Increase Horizontal").click();
+  await button(page, "Test print").click();
+  await page.getByRole("combobox", { name: "Paper" }).selectOption("Letter");
+  await page
+    .getByRole("combobox", { name: "Flip on" })
+    .selectOption("Short edge");
+  await page.getByLabel("Test current offsets").check();
+  const downloadButton = button(page, "Download");
+  expect((await downloadButton.boundingBox())!.width).toBeGreaterThan(100);
+  const { doc, name } = await download(page, "Download");
+  expect(name).toBe("Calibration-Letter-adjusted.pdf");
+  expect(doc.getPageCount()).toBe(2);
+  expect(doc.getPage(1).getHeight()).toBeCloseTo(279.4 * pt);
+  await button(page, "Close").click();
+  await expect(page.getByLabel("Horizontal", { exact: true })).toHaveValue(
+    "0.10",
+  );
+});
