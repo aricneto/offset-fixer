@@ -5,3 +5,5 @@ tmp/
 test-results/
 playwright-report/
 *.local
+public/pdfjs/
+debug.log
