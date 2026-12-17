@@ -39,7 +39,9 @@ Run `npx playwright install chromium` once or point `CHROMIUM_PATH` at a compati
 
 ## GitHub Pages
 
-The static site is the contents of `dist/`. Keep its file structure intact, including the worker and `pdfjs/`. Serve it over HTTP or HTTPS. In the repository, select **Settings → Pages → GitHub Actions**. Run **Actions → Publish Offset Fixer → Run workflow** to test and publish the current revision. The workflow runs manually.
+[Offset Fixer on GitHub Pages](https://aricneto.github.io/offset-fixer/) publishes automatically after a push to `main` passes the build and tests. To redeploy manually, use **Actions → Publish Offset Fixer → Run workflow**.
+
+For a new repository, select **Settings → Pages → GitHub Actions**. The static site is the contents of `dist/`. Keep its file structure intact, including the worker and `pdfjs/`. Serve it over HTTP or HTTPS.
 
 ## Print limitations
 

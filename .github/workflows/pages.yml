@@ -1,6 +1,8 @@
-# Publish only when a maintainer starts this workflow.
+# Publish tested main pushes and keep manual reruns available.
 name: Publish Offset Fixer
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
