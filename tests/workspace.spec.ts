@@ -38,6 +38,28 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator("canvas")).toHaveCount(0);
 });
 
+test("opens the repository separately so a local job stays available", async ({
+  page,
+}) => {
+  const link = page.getByRole("link", { name: "Offset Fixer on GitHub" });
+  await expect(link).toBeVisible();
+  await expect(link).toHaveAttribute(
+    "href",
+    "https://github.com/aricneto/offset-fixer",
+  );
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(link).toHaveAttribute("rel", /noopener/);
+  await drop(page, await job(2));
+  await expect(page.locator("canvas")).toBeVisible();
+  for (const width of [320, 390, 768, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect(link).toBeInViewport();
+    await expect(button(page, "Export adjusted PDF")).toBeInViewport({
+      ratio: 1,
+    });
+  }
+});
+
 test("keeps PDF libraries off the start screen and accepts a mobile file choice", async ({
   page,
 }) => {

@@ -182,9 +182,35 @@ header i,
 .spacer {
   flex: 1;
 }
+.repository {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  color: var(--muted);
+  border-radius: 8px;
+}
+.repository:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+.repository svg,
 .theme svg {
   height: 20px;
   width: 20px;
+}
+/* Keep the document actions accessible on compact screens. */
+@media (max-width: 375px) {
+  header:has(.open) h1 {
+    font-size: 0;
+    gap: 0;
+  }
+}
+@media (min-width: 761px) and (max-width: 850px) {
+  header .test span {
+    display: none;
+  }
 }
 
 /* A narrow inspector keeps signed values, directions and nudges together. */
